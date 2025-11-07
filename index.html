@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cruzamento de Dados de Planilhas</title>
+    <!-- Carrega o Tailwind CSS para estilização -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Adiciona a fonte Inter */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Melhora a aparência do input number */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        
+        /* ########## NOVA TABELA DE INPUT ########## */
+        #geap-table-container {
+            overflow: auto;
+            max-height: 1000px; /* Altura máxima da tabela de input */
+            border: 1px solid #d1d5db; /* gray-300 */
+            border-radius: 0.375rem; /* rounded-md */
+        }
+        #geap-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        #geap-table th, #geap-table td {
+            border: 1px solid #d1d5db; /* gray-300 */
+            padding: 0.5rem; /* p-2 */
+            min-width: 150px; /* Largura mínima da célula */
+        }
+        #geap-table th {
+            background-color: #f3f4f6; /* gray-100 */
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        #geap-table td {
+            background-color: #ffffff; /* white */
+        }
+        /* Estilo da célula editável */
+        #geap-table td[contenteditable="true"]:focus {
+            outline: 2px solid #3b82f6; /* blue-500 */
+            box-shadow: 0 0 0 2px #3b82f6;
+            z-index: 5;
+            position: relative;
+        }
+
+        /* ########## TABELA DE RESULTADOS (COMPLETA) ########## */
+        #results-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: sans-serif;
+            font-size: 0.875rem; /* 14px */
+        }
+        #results-table th, #results-table td {
+            border: 1px solid #e2e8f0; /* gray-200 */
+            padding: 0.75rem; /* p-3 */
+            text-align: left;
+            /* Força o texto a ficar em uma linha, sem quebrar */
+            white-space: nowrap; 
+        }
+        #results-table th {
+            background-color: #f1f5f9; /* gray-100 */
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        #results-table tr:nth-child(even) {
+            background-color: #f8fafc; /* gray-50 */
+        }
+
+        /* ########## (MUDANÇA) TABELA DE RESULTADOS SIMPLES (Filtros 2 e 3) ########## */
+        .results-table-simple {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: sans-serif;
+            font-size: 0.875rem; /* 14px */
+        }
+        .results-table-simple th, .results-table-simple td {
+            border: 1px solid #e2e8f0; /* gray-200 */
+            padding: 0.75rem; /* p-3 */
+            text-align: left;
+            white-space: nowrap; 
+        }
+        .results-table-simple th {
+            background-color: #f1f5f9; /* gray-100 */
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .results-table-simple tr:nth-child(even) {
+            background-color: #f8fafc; /* gray-50 */
+        }
+
+        /* ########## (MUDANÇA) Estilo unificado para TODOS os containers de resultado ########## */
+        #results-list-container-found,
+        #results-list-container-not-found,
+        #results-list-container-geap-only {
+            overflow: auto; 
+            max-height: 1000px; /* Altura máxima para TODOS */
+            border: 1px solid #e2e8f0; /* gray-200 */
+            border-radius: 0.5rem; /* rounded-lg */
+            background-color: #f8fafc; /* bg-gray-50 */
+        }
+
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900 p-4 md:p-8">
+
+    <div class="max-w-full mx-auto px-4">
+        <h1 class="text-3xl font-bold text-center text-blue-700 mb-6">
+            Ferramenta de Cruzamento de Dados (Versão Grelha)
+        </h1>
+        <p class="text-center text-gray-600 mb-8">
+            Clique na primeira célula da Grelha 1 e cole (Ctrl+V) os seus dados do Excel. A grelha irá expandir-se sozinha.
+        </p>
+
+        <!-- Painéis de Input -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- Painel GEAP (Tabela 1) - AGORA É UMA GRELHA -->
+            <div class="bg-white p-4 rounded-lg shadow-md flex flex-col">
+                <label class="block text-lg font-semibold mb-2 text-gray-700">
+                    1. Grelha de Dados (ex: GEAP)
+                </label>
+                <p class="text-sm text-gray-500 mb-3">
+                    Clique na Célula 1 e cole (Ctrl+V) os seus dados. Use os botões se precisar de mais espaço.
+                </p>
+                
+                <!-- Botões de Controlo da Grelha -->
+                <div class="flex space-x-2 mb-3">
+                    <button id="add-row-btn" class="bg-green-500 text-white px-3 py-1 rounded-md text-sm hover:bg-green-600">Adicionar 500 Linhas</button>
+                    <button id="add-col-btn" class="bg-blue-500 text-white px-3 py-1 rounded-md text-sm hover:bg-blue-600">Adicionar Coluna</button>
+                    <!-- (MUDANÇA) Adicionado botão de excluir -->
+                    <button id="delete-col-btn" class="bg-red-500 text-white px-3 py-1 rounded-md text-sm hover:bg-red-600">Excluir Última Coluna</button>
+                </div>
+
+                <!-- O Container da Tabela de Input -->
+                <div id="geap-table-container" class="flex-grow">
+                    <table id="geap-table">
+                        <thead id="geap-table-head">
+                            <!-- Cabeçalhos serão gerados pelo JS -->
+                        </thead>
+                        <tbody id="geap-table-body">
+                            <!-- Células serão geradas pelo JS -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Seletor de Coluna -->
+                <div class="mt-4">
+                    <label for="column-number" class="block text-base font-semibold text-gray-700">
+                        Qual coluna da Grelha tem o NOME?
+                    </label>
+                    <input 
+                        type="number" 
+                        id="column-number" 
+                        value="2" 
+                        min="1"
+                        class="w-24 mt-2 p-2 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-center font-bold"
+                    >
+                    <span class="ml-2 text-gray-600">(Padrão: 2 para Coluna B)</span>
+                </div>
+            </div>
+
+            <!-- Painel PAGOS (Lista 2) -->
+            <div class="bg-white p-4 rounded-lg shadow-md flex flex-col">
+                <label for="pagos-data" class="block text-lg font-semibold mb-2 text-gray-700">
+                    2. Lista de Nomes para Buscar (ex: PAGOS)
+                </label>
+                <p class="text-sm text-gray-500 mb-3">Cole apenas a lista de nomes, um por linha.</p>
+                <textarea 
+                    id="pagos-data"
+                    class="w-full flex-grow p-3 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    style="min-height: 1000px;"
+                    placeholder="Cole a lista de nomes que você quer encontrar..."></textarea>
+            </div>
+        </div>
+
+        <!-- Botão de Ação -->
+        <div class="text-center my-8 flex justify-center items-center space-x-4">
+            <button
+                id="process-btn"
+                class="bg-blue-600 text-white font-bold text-lg py-3 px-10 rounded-lg shadow-lg hover:bg-blue-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                Processar e Cruzar Dados
+            </button>
+            
+            <button
+                id="clear-btn"
+                class="bg-red-600 text-white font-bold text-lg py-3 px-10 rounded-lg shadow-lg hover:bg-red-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
+                Limpar Tudo
+            </button>
+        </div>
+
+        <!-- Painel de Resultados -->
+        <div class="grid grid-cols-1 md:grid-cols-1 gap-6 mt-10">
+            <!-- Filtro 1: Linhas Encontradas -->
+            <div id="results-panel-found" class="bg-white p-4 md:p-6 rounded-lg shadow-md">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-green-700">
+                        Linhas Encontradas na Grelha
+                    </h2>
+                    <button
+                        id="copy-btn"
+                        class="bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-gray-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-gray-500">
+                        Copiar Tabela
+                    </button>
+                </div>
+                
+                <!-- (MUDANÇA) Container agora é estilizado pelo CSS -->
+                <div id="results-list-container-found">
+                    <p class="text-center text-gray-500 p-4">Os resultados da sua busca aparecerão aqui.</p>
+                </div>
+                <p id="results-count-found" class="mt-4 text-lg font-semibold text-green-700"></p>
+            </div>
+
+            <!-- Filtro 2: Nomes NÃO Encontrados -->
+            <div id="results-panel-not-found" class="bg-white p-4 md:p-6 rounded-lg shadow-md">
+                <!-- (MUDANÇA) Adicionado flex para alinhar o botão -->
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-red-700">
+                        Nomes da Lista (PAGOS) NÃO Encontrados na Grelha (GEAP)
+                    </h2>
+                    <!-- (MUDANÇA) Adicionado botão de copiar -->
+                    <button
+                        id="copy-btn-not-found"
+                        class="bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-gray-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-gray-500">
+                        Copiar Tabela
+                    </button>
+                </div>
+                <!-- (MUDANÇA) Container agora é estilizado pelo CSS -->
+                <div id="results-list-container-not-found">
+                    <p class="text-center text-gray-500 p-4">Os resultados da sua busca aparecerão aqui.</p>
+                </div>
+                <p id="results-count-not-found" class="mt-4 text-lg font-semibold text-red-700"></p>
+            </div>
+
+            <!-- Filtro 3: Nomes SÓ NA GEAP -->
+            <div id="results-panel-geap-only" class="bg-white p-4 md:p-6 rounded-lg shadow-md">
+                <!-- (MUDANÇA) Adicionado flex para alinhar o botão -->
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-yellow-700">
+                        Nomes da Grelha (GEAP) NÃO Encontrados na Lista (PAGOS)
+                    </h2>
+                    <!-- (MUDANÇA) Adicionado botão de copiar -->
+                    <button
+                        id="copy-btn-geap-only"
+                        class="bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-gray-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-gray-500">
+                        Copiar Tabela
+                    </button>
+                </div>
+                <!-- (MUDANÇA) Container agora é estilizado pelo CSS -->
+                <div id="results-list-container-geap-only">
+                    <p class="text-center text-gray-500 p-4">Os resultados da sua busca aparecerão aqui.</p>
+                </div>
+                <p id="results-count-geap-only" class="mt-4 text-lg font-semibold text-yellow-700"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTES E VARIÁVEIS GLOBAIS ---
+        const tableHead = document.getElementById('geap-table-head');
+        const tableBody = document.getElementById('geap-table-body');
+        let numCols = 5; // Começa com 5 colunas
+        let numRows = 10000; // Começa com 10.000 linhas
+
+        // Elementos dos resultados
+        const resultsContainerFound = document.getElementById('results-list-container-found');
+        const countElFound = document.getElementById('results-count-found');
+        const resultsContainerNotFound = document.getElementById('results-list-container-not-found');
+        const countElNotFound = document.getElementById('results-count-not-found');
+        const resultsContainerGeapOnly = document.getElementById('results-list-container-geap-only');
+        const countElGeapOnly = document.getElementById('results-count-geap-only');
+
+        const pagosTextArea = document.getElementById('pagos-data');
+ 
+        // --- FUNÇÕES DE AJUDA ---
+
+        /**
+         * Normaliza uma string: remove acentos, converte para minúsculas e remove espaços extras.
+         */
+        function normalizeString(str) {
+            if (!str) return "";
+            return str.toString()
+                .toLowerCase()
+                .normalize("NFD") // Decompõe acentos
+                .replace(/[\u0300-\u036f]/g, "") // Remove acentos
+                .replace(/"/g, '') // Remove aspas
+                .replace(/[\n\r\u00A0]/g, ' ') // Limpa quebras de linha e espaços invisíveis
+                .trim();
+        }
+
+        // --- FUNÇÕES DA GRELHA DE INPUT ---
+
+        /**
+         * Gera a grelha de input inicial.
+         */
+        function createGrid(rows, cols) {
+            // Limpa a tabela
+            tableHead.innerHTML = '';
+            tableBody.innerHTML = '';
+
+            // Cria o Cabeçalho (Coluna 1, Coluna 2...)
+            const trHead = document.createElement('tr');
+            for (let c = 0; c < cols; c++) {
+                const th = document.createElement('th');
+                th.textContent = `Coluna ${c + 1}`;
+                trHead.appendChild(th);
+            }
+            tableHead.appendChild(trHead);
+
+            // Cria o Corpo (Linhas e Células Editáveis)
+            for (let r = 0; r < rows; r++) {
+                const tr = document.createElement('tr');
+                for (let c = 0; c < cols; c++) {
+                    const td = document.createElement('td');
+                    td.setAttribute('contenteditable', 'true');
+                    tr.appendChild(td);
+                }
+                tableBody.appendChild(tr);
+            }
+        }
+
+        /**
+         * Adiciona uma nova linha ao fim da grelha.
+         */
+        function addRow() {
+            for (let i = 0; i < 500; i++) { // Adiciona 500 linhas
+                const tr = document.createElement('tr');
+                for (let c = 0; c < numCols; c++) {
+                    const td = document.createElement('td');
+                    td.setAttribute('contenteditable', 'true');
+                    tr.appendChild(td);
+                }
+                tableBody.appendChild(tr);
+            }
+            numRows += 500; // Atualiza a contagem
+            console.log(`Adicionadas 500 linhas. Total: ${numRows}`);
+        }
+
+        /**
+         * Adiciona uma nova coluna ao fim da grelha.
+         */
+        function addCol() {
+            numCols++;
+            
+            // Adiciona ao cabeçalho
+            const th = document.createElement('th');
+            th.textContent = `Coluna ${numCols}`;
+            tableHead.querySelector('tr').appendChild(th);
+
+            // Adiciona a célula em cada linha existente
+            const rows = tableBody.querySelectorAll('tr');
+            rows.forEach(row => {
+                const td = document.createElement('td');
+                td.setAttribute('contenteditable', 'true');
+                row.appendChild(td);
+            });
+        }
+
+        /**
+         * (MUDANÇA) Exclui a última coluna da grelha.
+         */
+        function deleteCol() {
+            if (numCols <= 1) {
+                alert("Não é possível excluir a última coluna.");
+                return;
+            }
+
+            numCols--; // Decrementa a contagem global
+
+            // Remove do cabeçalho
+            const headerRow = tableHead.querySelector('tr');
+            if (headerRow) {
+                headerRow.removeChild(headerRow.lastChild);
+            }
+
+            // Remove a célula em cada linha existente
+            const rows = tableBody.querySelectorAll('tr');
+            rows.forEach(row => {
+                row.removeChild(row.lastChild);
+            });
+            console.log(`Última coluna excluída. Total: ${numCols}`);
+        }
+
+        /**
+         * Lida com o evento de colar (Ctrl+V) na grelha.
+         * Isto distribui os dados copiados do Excel/Sheets.
+         */
+        function handlePaste(e) {
+            // Só ativa se o alvo for uma célula da tabela
+            if (!e.target.matches('#geap-table-body td')) {
+                return;
+            }
+
+            e.preventDefault(); // Impede a colagem padrão
+
+            const clipboardData = e.clipboardData || window.clipboardData;
+            const pastedData = clipboardData.getData('text/plain');
+
+            // Descobre em qual célula o utilizador colou
+            const startCell = e.target;
+            const startRow = startCell.parentNode;
+            const startRowIndex = Array.from(tableBody.children).indexOf(startRow);
+            const startColIndex = Array.from(startRow.children).indexOf(startCell);
+            
+            const lines = pastedData.split('\n');
+
+            // AUTO-ADICIONA LINHAS SE NECESSÁRIO
+            const numRowsToPaste = lines.length;
+            const allRows = tableBody.querySelectorAll('tr');
+            const currentRows = allRows.length;
+            const requiredRows = startRowIndex + numRowsToPaste;
+
+            if (requiredRows > currentRows) {
+                const rowsToAdd = requiredRows - currentRows;
+                console.log(`Adicionando ${rowsToAdd} novas linhas para o "colar"...`);
+                for (let i = 0; i < rowsToAdd; i++) {
+                    const tr = document.createElement('tr');
+                    for (let c = 0; c < numCols; c++) {
+                        const td = document.createElement('td');
+                        td.setAttribute('contenteditable', 'true');
+                        tr.appendChild(td);
+                    }
+                    tableBody.appendChild(tr);
+                }
+                numRows += rowsToAdd; // Atualiza a contagem global
+            }
+            
+            // Pega a lista de linhas ATUALIZADA
+            const allRowsUpdated = tableBody.querySelectorAll('tr');
+
+            lines.forEach((line, rowIndex) => {
+                const cleanedLine = line.replace(/\r$/, ''); 
+                const cells = cleanedLine.split('\t'); // Divide por TAB (padrão do Excel)
+                
+                const targetRowIndex = startRowIndex + rowIndex;
+                if (targetRowIndex >= allRowsUpdated.length) return; // Segurança
+                
+                const targetRow = allRowsUpdated[targetRowIndex]; 
+                const targetCells = targetRow.querySelectorAll('td');
+
+                cells.forEach((cellData, colIndex) => {
+                    const targetColIndex = startColIndex + colIndex;
+                    if (targetColIndex >= targetCells.length) return; // Segurança
+                    
+                    targetCells[targetColIndex].textContent = cellData;
+                });
+            });
+        }
+
+        // --- FUNÇÕES PRINCIPAIS ---
+
+        /**
+         * Processa os dados da GRELHA e do textarea.
+         */
+        function processData() {
+            console.log("Iniciando processamento...");
+            
+            // 1. Obter os dados dos inputs
+            const pagosText = pagosTextArea.value;
+            const colNumber = document.getElementById('column-number').value;
+            
+            // 2. Limpar resultados anteriores
+            const placeholder = '<p class="p-4 text-center text-gray-500">Processando...</p>';
+            resultsContainerFound.innerHTML = placeholder;
+            countElFound.textContent = '';
+            resultsContainerNotFound.innerHTML = placeholder;
+            countElNotFound.textContent = '';
+            resultsContainerGeapOnly.innerHTML = placeholder;
+            countElGeapOnly.textContent = '';
+
+            // 3. Validar os inputs
+            const colIndex = parseInt(colNumber, 10) - 1; 
+
+            if (!pagosText) {
+                const errorMsg = '<p class="p-4 text-center text-red-600">Por favor, cole os dados na Lista 2 para processar.</p>';
+                resultsContainerFound.innerHTML = errorMsg;
+                resultsContainerNotFound.innerHTML = errorMsg;
+                resultsContainerGeapOnly.innerHTML = errorMsg; // Limpa o novo também
+                return;
+            }
+            if (isNaN(colIndex) || colIndex < 0) {
+                const errorMsg = '<p class="p-4 text-center text-red-600">Por favor, insira um número de coluna válido (1 ou mais).</p>';
+                resultsContainerFound.innerHTML = errorMsg;
+                resultsContainerNotFound.innerHTML = errorMsg;
+                resultsContainerGeapOnly.innerHTML = errorMsg; // Limpa o novo também
+                return;
+            }
+            if (colIndex >= numCols) {
+                const errorMsg = `<p class="p-4 text-center text-red-600">A coluna ${colNumber} não existe. A Grelha só tem ${numCols} colunas.</p>`;
+                resultsContainerFound.innerHTML = errorMsg;
+                resultsContainerNotFound.innerHTML = errorMsg;
+                resultsContainerGeapOnly.innerHTML = errorMsg; // Limpa o novo também
+                return;
+            }
+
+            // 4. Processar a Lista 2 (PAGOS)
+            const pagosMap = new Map(); 
+            const pagosLines = pagosText.split('\n');
+            
+            pagosLines.forEach(line => {
+                const name = line.replace(/[\n\r]/g, ' ').trim();
+                if (name) {
+                    const normalizedName = normalizeString(name);
+                    if (!pagosMap.has(normalizedName)) {
+                        pagosMap.set(normalizedName, name); 
+                    }
+                }
+            });
+            console.log(`[Lista 2] Processados ${pagosMap.size} nomes únicos para buscar.`);
+            
+            // 5. Ler os dados da Grelha
+            const geapRows = [];
+            const inputRows = tableBody.querySelectorAll('tr');
+            
+            inputRows.forEach(tr => {
+                const cells = tr.querySelectorAll('td');
+                const rowData = [];
+                let rowHasData = false;
+                cells.forEach(td => {
+                    const cellText = td.textContent || "";
+                    if (cellText.trim()) {
+                        rowHasData = true;
+                    }
+                    rowData.push(cellText);
+                });
+
+                if (rowHasData) {
+                    geapRows.push(rowData);
+                }
+            });
+            console.log(`[Grelha 1] Lidas ${geapRows.length} linhas da grelha.`);
+
+            // 6. Processar Grelha 1 (GEAP) e encontrar correspondências
+            const foundRowsAsArrays = []; 
+            const foundNamesSet = new Set(); 
+            const geapOnlyMap = new Map(); // Para guardar nomes que só estão na Grelha
+
+            geapRows.forEach((columns, index) => {
+                if (columns.length > colIndex) {
+                    const nameInGeap = columns[colIndex];
+                    if (!nameInGeap || !normalizeString(nameInGeap)) return; // Pula se a célula do nome estiver vazia ou só espaços
+                    
+                    const normalizedNameGeap = normalizeString(nameInGeap);
+
+                    if (normalizedNameGeap && pagosMap.has(normalizedNameGeap)) {
+                        foundRowsAsArrays.push(columns); 
+                        foundNamesSet.add(normalizedNameGeap); 
+                    } else if (normalizedNameGeap) {
+                        // Se o nome não está no Map "PAGOS", adiciona ele aqui
+                        if (!geapOnlyMap.has(normalizedNameGeap)) { // Adiciona apenas uma vez
+                            geapOnlyMap.set(normalizedNameGeap, nameInGeap); // Guarda o nome original
+                        }
+                    }
+                }
+            });
+            console.log(`[Grelha 1] Verificação concluída. ${foundRowsAsArrays.length} linhas correspondentes encontradas.`);
+
+            // 7. Exibir Resultados Encontrados (Filtro 1 - COMO TABELA)
+            if (foundRowsAsArrays.length === 0) {
+                resultsContainerFound.innerHTML = '<p class="p-4 text-center text-gray-600">Nenhuma linha correspondente encontrada na Grelha.</p>';
+            } else {
+                const table = document.createElement('table');
+                table.id = 'results-table';
+                
+                const thead = document.createElement('thead');
+                const tr = document.createElement('tr');
+                
+                const headerCells = tableHead.querySelectorAll('th');
+                headerCells.forEach(thIn => {
+                    const thOut = document.createElement('th');
+                    thOut.textContent = thIn.textContent;
+                    tr.appendChild(thOut);
+                });
+                
+                thead.appendChild(tr);
+                table.appendChild(thead);
+
+                const tbody = document.createElement('tbody');
+                foundRowsAsArrays.forEach(rowArray => {
+                    const tr = document.createElement('tr');
+                    for (let i = 0; i < numCols; i++) {
+                        const cellText = rowArray[i] || ""; 
+                        const td = document.createElement('td');
+                        td.textContent = cellText.replace(/[\n\r\u00A0]/g, ' ').trim();
+                        tr.appendChild(td);
+                    }
+                    tbody.appendChild(tr);
+                });
+                table.appendChild(tbody);
+
+                resultsContainerFound.innerHTML = ''; 
+                resultsContainerFound.appendChild(table); 
+            }
+            countElFound.textContent = `${foundRowsAsArrays.length} linha(s) encontrada(s).`;
+
+            // 8. Calcular e Exibir Nomes NÃO Encontrados (Filtro 2)
+            const notFoundNames = [];
+            
+            for (const [normalizedName, originalName] of pagosMap.entries()) {
+                if (!foundNamesSet.has(normalizedName)) {
+                    notFoundNames.push(originalName); 
+                }
+            }
+            console.log(`${notFoundNames.length} nomes da Lista 2 não foram encontrados na Grelha 1.`);
+
+            // ########## (MUDANÇA) Renderizar Filtro 2 como Tabela ##########
+            if (notFoundNames.length === 0) {
+                resultsContainerNotFound.innerHTML = '<p class="p-4 text-center text-gray-600">Todos os nomes da "Lista" foram encontrados na "Grelha".</p>';
+            } else {
+                // NOVO: Criar tabela
+                const table = document.createElement('table');
+                table.className = 'results-table-simple'; // Usar a nova classe CSS
+                table.id = 'results-table-not-found'; // (MUDANÇA) Adicionar ID para cópia
+ 
+                const thead = document.createElement('thead');
+                const trHead = document.createElement('tr');
+                const th = document.createElement('th');
+                th.textContent = 'Nome (da Lista PAGOS)';
+                trHead.appendChild(th);
+                thead.appendChild(trHead);
+                table.appendChild(thead);
+
+                const tbody = document.createElement('tbody');
+                notFoundNames.forEach(name => {
+                    const tr = document.createElement('tr');
+                    const td = document.createElement('td');
+                    td.textContent = name.replace(/[\n\r\u00A0]/g, ' ').trim();
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                });
+                table.appendChild(tbody);
+
+                resultsContainerNotFound.innerHTML = ''; // Limpa o placeholder
+                resultsContainerNotFound.appendChild(table); // Adiciona a tabela
+            }
+            countElNotFound.textContent = `${notFoundNames.length} nome(s) não encontrado(s).`;
+
+            // 9. Exibir Nomes SÓ NA GRELHA (Filtro 3)
+            const geapOnlyNames = Array.from(geapOnlyMap.values());
+            console.log(`${geapOnlyNames.length} nomes da Grelha 1 não foram encontrados na Lista 2.`);
+
+            // ########## (MUDANÇA) Renderizar Filtro 3 como Tabela ##########
+            if (geapOnlyNames.length === 0) {
+                resultsContainerGeapOnly.innerHTML = '<p class="p-4 text-center text-gray-600">Todos os nomes da "Grelha" (coluna selecionada) foram encontrados na "Lista".</p>';
+            } else {
+                // NOVO: Criar tabela
+                const table = document.createElement('table');
+                table.className = 'results-table-simple'; // Reusar a nova classe CSS
+                table.id = 'results-table-geap-only'; // (MUDANÇA) Adicionar ID para cópia
+ 
+                const thead = document.createElement('thead');
+                const trHead = document.createElement('tr');
+                const th = document.createElement('th');
+                th.textContent = 'Nome (da Grelha GEAP)';
+                trHead.appendChild(th);
+                thead.appendChild(trHead);
+                table.appendChild(thead);
+
+                const tbody = document.createElement('tbody');
+                geapOnlyNames.forEach(name => {
+                    const tr = document.createElement('tr');
+                    const td = document.createElement('td');
+                    td.textContent = name.replace(/[\n\r\u00A0]/g, ' ').trim();
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                });
+                table.appendChild(tbody);
+
+                resultsContainerGeapOnly.innerHTML = ''; // Limpa o placeholder
+                resultsContainerGeapOnly.appendChild(table); // Adiciona a tabela
+            }
+            countElGeapOnly.textContent = `${geapOnlyNames.length} nome(s) da Grelha não encontrado(s) na Lista.`;
+        }
+
+        // --- FUNÇÃO "LIMPAR TUDO" (Sem alteração) ---
+        function limparTudo() {
+            console.log("Limpando tudo...");
+            
+            // 1. Limpa a lista de PAGOS
+            pagosTextArea.value = '';
+            
+            // 2. Limpa os resultados
+            const placeholder = '<p class="p-4 text-center text-gray-500">Os resultados da sua busca aparecerão aqui.</p>';
+            resultsContainerFound.innerHTML = placeholder;
+            countElFound.textContent = '';
+            resultsContainerNotFound.innerHTML = placeholder;
+            countElNotFound.textContent = '';
+            resultsContainerGeapOnly.innerHTML = placeholder;
+            countElGeapOnly.textContent = '';
+            
+            // 3. Recria a grelha (forma mais fácil de limpar)
+            // Mantém o número de linhas e colunas atual
+            createGrid(numRows, numCols); 
+            
+            // 4. Reseta o seletor de coluna
+            document.getElementById('column-number').value = '2';
+        }
+ 
+        // --- (MUDANÇA) FUNÇÃO "COPIAR TABELA" (Agora genérica) ---
+        function copiarTabela(tableId) {
+            const table = document.getElementById(tableId); // Usar o argumento
+            if (!table) {
+                alert("Não há tabela de resultados para copiar.");
+                return;
+            }
+ 
+            let data = "";
+            const rows = table.querySelectorAll('tr');
+            
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('th, td');
+                const rowData = [];
+                cells.forEach(cell => {
+                    rowData.push(cell.textContent.trim());
+                });
+                data += rowData.join('\t') + '\n'; // Usa TAB para colar bem no Excel
+            });
+
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(data).then(() => {
+                    alert("Tabela de resultados copiada com sucesso!");
+                }).catch(err => {
+                    alert("Falha ao copiar. Tente manualmente.");
+                    console.error("Falha ao copiar: ", err);
+                });
+            } else {
+                // Fallback para navegadores antigos (embora `document.execCommand` esteja obsoleto)
+                try {
+                    const textArea = document.createElement("textarea");
+                    textArea.value = data;
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                    alert("Tabela de resultados copiada com sucesso!");
+                } catch (err) {
+                    alert("Falha ao copiar. Seu navegador pode não suportar esta ação.");
+                }
+            }
+        }
+ 
+        // --- Adiciona os Eventos ---
+        document.getElementById('process-btn').addEventListener('click', processData);
+        document.getElementById('clear-btn').addEventListener('click', limparTudo);
+        
+        // --- (MUDANÇA) Botões de Copiar ---
+        document.getElementById('copy-btn').addEventListener('click', () => copiarTabela('results-table'));
+        document.getElementById('copy-btn-not-found').addEventListener('click', () => copiarTabela('results-table-not-found'));
+        document.getElementById('copy-btn-geap-only').addEventListener('click', () => copiarTabela('results-table-geap-only'));
+ 
+        document.getElementById('add-row-btn').addEventListener('click', addRow);
+        document.getElementById('add-col-btn').addEventListener('click', addCol);
+        document.getElementById('delete-col-btn').addEventListener('click', deleteCol); // (MUDANÇA) Adicionado listener
+        
+        // Adiciona o listener de Peste (Colar) ao body, mas delega para a tabela
+        document.addEventListener('paste', handlePaste);
+
+        // Inicializa a grelha quando a página carrega
+        window.onload = () => {
+            createGrid(numRows, numCols);
+        };
+
+    </script>
+
+</body>
+</html>
